@@ -112,6 +112,8 @@ $AppsToInstall =@(
 
 #WSL Distro
 $WSLDistro ="Debian"
+$PCName = "PC-Andre"
+$NameAlt = "$env:COMPUTERNAME"
 
 #Ordner-Struktur
 $FoldersToCreate =@(
@@ -140,13 +142,64 @@ foreach ($Folder in $FoldersToCreate) {
 
 Start-Sleep -Seconds 1
 
+#Schnellzugriff bearbeiten
+$Pfad = "$env:USERPROFILE\Projekte"
+$Shell = New-Object -ComObject Shell.Application
+$Ordner = $Shell.Namespace($Pfad)
+$IconPfad = "$env:SystemRoot\System32\cmd.exe,0" 
+
+#Icon über desktop.ini zuweisen
+if (Test-Path $Pfad) {
+    $Ini = Join-Path $Pfad "desktop.ini"
+    if (Test-Path $Ini) { attrib -s -h -r $Ini }
+
+    "[.ShellClassInfo]`r`nIconResource=$IconPfad" | Set-Content -Path $Ini -Encoding Unicode
+    attrib +s +h $Ini
+    attrib +r $Pfad
+
+    # Explorer-Ansicht sofort aktualisieren
+    ie4uinit.exe -show
+}
+
+# Prüfen, ob der Ordner existiert, und anpinnen
+if ($Ordner) {
+    $Ordner.Self.InvokeVerb("pintohome")
+}
+
+$Pfad = "$env:USERPROFILE\Schule"
+$Shell = New-Object -ComObject Shell.Application
+$Ordner = $Shell.Namespace($Pfad)
+$IconPfad = "$env:SystemRoot\System32\shell32.dll,66" 
+
+#Icon über desktop.ini zuweisen
+if (Test-Path $Pfad) {
+    $Ini = Join-Path $Pfad "desktop.ini"
+    if (Test-Path $Ini) { attrib -s -h -r $Ini }
+
+    "[.ShellClassInfo]`r`nIconResource=$IconPfad" | Set-Content -Path $Ini -Encoding Unicode
+    attrib +s +h $Ini
+    attrib +r $Pfad
+
+    # Explorer-Ansicht sofort aktualisieren
+    ie4uinit.exe -show
+}
+
+# Prüfen, ob der Ordner existiert, und anpinnen
+if ($Ordner) {
+    $Ordner.Self.InvokeVerb("pintohome")
+}
+
+
+    Write-Host "Schnellzugriff im Explorer sortiert." -ForegroundColor Green
+
+
 #============================================================================================================================================================================================================
 # 4. SOFTWARE INSTALLATION (via Winget)
 #============================================================================================================================================================================================================
 
 Start-Sleep -Seconds 1
 
-function WinGet {
+function WinGet-Überprüfen {
     [CmdletBinding()]
     param ()
 
@@ -186,7 +239,7 @@ function WinGet {
 }
 
 # Funktion aufrufen:
-WinGet
+WinGet-Überprüfen
 
 
 Start-Sleep -Seconds 1
@@ -275,20 +328,20 @@ Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explore
 Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowTaskViewButton" -Value 0 -Type DWord
 
 	Write-Host "  -> System-Icons aus Taskleiste entfernt." -ForegroundColor Green
-	Start-Sleep -Seconds 1
+	Start-Sleep -Seconds 1 
 
 # Klassisches Rechtsklick-Menü 
 New-Item -Path "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" -Force | Out-Null
 Set-RegistryValue -Path "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" -Name "(Default)" -Value ""
 
-	Write-Host " -> Klassisches Rechtsklick-Menü aktiviert." -ForegroundColor GreenStart-Sleep -Seconds 1
+	Write-Host " -> Klassisches Rechtsklick-Menü aktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 # Sekunden in der Taskleisten-Uhr anzeigen
-Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowSecondsInSystemClock" -Value 1 -Type DWord
-
-	Write-Host " -> Uhrzeit in Sekunden aktiviert." -ForegroundColor Green
-	Start-Sleep -Seconds 1
+#Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "ShowSecondsInSystemClock" -Value 1 -Type DWord
+#
+#	Write-Host " -> Uhrzeit in Sekunden aktiviert." -ForegroundColor Green
+#	Start-Sleep -Seconds 1
 
 # Datei-Explorer mit "Dieser PC" öffnen
 Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "LaunchTo" -Value 1 -Type DWord
@@ -367,6 +420,11 @@ Set-RegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policie
 
 # Startmenü-Layout: Mehr angeheftete Elemente zeigen (1 = Mehr Pins, 0 = Standard, 2 = Mehr Empfehlungen)
 Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Start_Layout" -Value 1 -Type DWord
+Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Start" -Name "AllAppsViewMode" -Value 2 -Type DWord
+Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Start_Recommendations" -Value 0 -Type DWord
+Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Start_TrackProgs" -Value 0 -Type DWord
+Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "Start_TrackDocs" -Value 0 -Type DWord
+Set-RegistryValue -Path "HKCU:\Software\Policies\Microsoft\Windows\Explorer" -Name "HideRecentlyAddedApps" -Value 1 -Type DWord
 
 	Write-Host " -> Startmenü-Layout verändert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
@@ -446,12 +504,115 @@ Set-RegistryValue -Path "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Ses
 	Write-Host " -> Schnellstart deaktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
+#Unternehmensname aus Winver entfernen
+Set-RegistryValue -Path "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "RegisteredOrganization" -Value "0" -Type String
+
+	Write-Host " -> Winver aufgeräumt." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Computernamen ändern
+Rename-Computer -NewName $PCName -Force -PassThru -ErrorAction Stop
+
+	Write-Host " -> Computername von $($NameAlt) auf $($PCName) geändert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
 #Sticky Keys deaktivieren
 $path = "HKCU:\Control Panel\Accessibility\StickyKeys"
 Set-RegistryValue -Path $path -Name "Flags" -Value "506"
 
 	Write-Host " -> Sticky Keys deaktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
+
+#Tasklisten Icons verändern
+# 1. SYSPIN.EXE AUTOMATISCH HERUNTERLADEN & PRÜFEN
+$SyspinUrl = "http://www.technosys.net/download.aspx?file=syspin.exe"
+$SyspinPath = "$env:TEMP\syspin.exe"
+$ExpectedHash = "07D6C3A19A8E3E243E9545A41DD30A9EE1E9AD79CDD6D446C229D689E5AB574A"
+
+Write-Host "Lade syspin.exe herunter..." -ForegroundColor Cyan
+try {
+    Invoke-WebRequest -Uri $SyspinUrl -OutFile $SyspinPath -UseBasicParsing -ErrorAction Stop
+    
+    # Sicherheitsprüfung (SHA256-Hash abgleichen)
+    $ActualHash = (Get-FileHash -Path $SyspinPath -Algorithm SHA256).Hash
+    if ($ActualHash -ne $ExpectedHash) {
+        Write-Host "WARNUNG: Prüfsumme stimmt nicht überein! Skript wird aus Sicherheitsgründen abgebrochen." -ForegroundColor Red
+        Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
+        exit
+    }
+    Write-Host "Download erfolgreich und verifiziert." -ForegroundColor Green
+}
+catch {
+    Write-Host "Fehler beim Herunterladen von syspin.exe: $_" -ForegroundColor Red
+    exit
+}
+
+# 2. ALLE AKTUELLEN TASKLEISTEN-ICONS ENTFERNEN
+Write-Host "Entferne bestehende Taskleisten-Icons..." -ForegroundColor Yellow
+
+$PinnedFolder = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+Get-ChildItem -Path $PinnedFolder -Filter "*.lnk" | Remove-Item -Force -ErrorAction SilentlyContinue
+Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband" -Recurse -Force -ErrorAction SilentlyContinue
+
+# Explorer neu starten
+Stop-Process -Name explorer -Force
+Start-Sleep -Seconds 3
+
+# Hilfsfunktion für winget-, Standard- und Store-Apps
+function Pin-AppSmart {
+    param ([string]$AppName, [string[]]$FallbackPaths)
+
+    # 1. Suche in den Startmenü-Verknüpfungen
+    $StartMenuPaths = @(
+        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
+        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+    )
+    $Shortcut = Get-ChildItem -Path $StartMenuPaths -Recurse -Filter "*$AppName*.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+
+    if ($Shortcut) {
+        Write-Host "Pinne (via Startmenü): $($Shortcut.BaseName)" -ForegroundColor Green
+        Start-Process -FilePath $SyspinPath -ArgumentList "`"$($Shortcut.FullName)`" 5386" -Wait
+        return
+    }
+
+    # 2. Direkte .exe-Pfade prüfen
+    foreach ($Path in $FallbackPaths) {
+        if (Test-Path $Path) {
+            Write-Host "Pinne (via Pfad): $AppName" -ForegroundColor Green
+            Start-Process -FilePath $SyspinPath -ArgumentList "`"$Path`" 5386" -Wait
+            return
+        }
+    }
+
+    # 3. Store/MSIX-Apps prüfen (z. B. neues Teams oder Store-Spotify)
+    $StoreApp = Get-StartApps | Where-Object { $_.Name -like "*$AppName*" } | Select-Object -First 1
+    if ($StoreApp) {
+        Write-Host "Pinne (via Store-App): $($StoreApp.Name)" -ForegroundColor Green
+        Start-Process -FilePath $SyspinPath -ArgumentList "`"shell:AppsFolder\$($StoreApp.AppID)`" 5386" -Wait
+        return
+    }
+
+    Write-Host "Nicht gefunden: $AppName" -ForegroundColor Red
+}
+
+# 3. GEWÜNSCHTE REIHENFOLGE ANPINNEN
+Write-Host "Starte Anpinnen in Wunsch-Reihenfolge..." -ForegroundColor Cyan
+
+Pin-AppSmart -AppName "Firefox"            -FallbackPaths @("$env:ProgramFiles\Mozilla Firefox\firefox.exe")
+Pin-AppSmart -AppName "Explorer"           -FallbackPaths @("$env:WINDIR\explorer.exe")
+Pin-AppSmart -AppName "Thunderbird"        -FallbackPaths @("$env:ProgramFiles\Mozilla Thunderbird\thunderbird.exe")
+Pin-AppSmart -AppName "Discord"            -FallbackPaths @()
+Pin-AppSmart -AppName "Steam"              -FallbackPaths @("${env:ProgramFiles(x86)}\Steam\steam.exe")
+Pin-AppSmart -AppName "Teams"              -FallbackPaths @()
+Pin-AppSmart -AppName "OneNote"            -FallbackPaths @("$env:ProgramFiles\Microsoft Office\root\Office16\ONENOTE.EXE", "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\ONENOTE.EXE")
+Pin-AppSmart -AppName "Visual Studio Code" -FallbackPaths @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe", "$env:ProgramFiles\Microsoft VS Code\Code.exe")
+Pin-AppSmart -AppName "Sublime Text"       -FallbackPaths @("$env:ProgramFiles\Sublime Text\sublime_text.exe")
+Pin-AppSmart -AppName "Spotify"            -FallbackPaths @("$env:APPDATA\Spotify\Spotify.exe")
+
+# 4. AUFRÄUMEN (Temporäre Datei löschen)
+Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
+Write-Host "Fertig! Temporäre Dateien wurden bereinigt." -ForegroundColor Cyan
+
 
 Write-Host "`n[4/5] Starte Windows-Explorer neu, um Änderungen zu übernehmen..." -ForegroundColor Yellow
 Start-Sleep -Seconds 1
