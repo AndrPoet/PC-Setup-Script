@@ -1,7 +1,6 @@
 ﻿<#
 
  Powershell Windows Setup Script by Andre 
- Execution Policy: Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 #>
 
@@ -274,8 +273,6 @@ function Install-WinGetUserFallback {
 
     return $taskInfo.LastTaskResult
 }
-
-Write-Host "`n[2/5] Installiere Software mit winget..." -ForegroundColor Yellow
 
 # Prüfen, ob winget verfügbar ist
 if (Get-Command winget -ErrorAction SilentlyContinue) {
@@ -738,7 +735,6 @@ Pin-AppSmart -AppName "Spotify"            -FallbackPaths @("$env:APPDATA\Spotif
 # 4. AUFRÄUMEN (Temporäre Datei löschen)
 Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
 Write-Host "Fertig! Temporäre Dateien wurden bereinigt." -ForegroundColor Cyan
-
 
 Write-Host "`n[4/5] Starte Windows-Explorer neu, um Änderungen zu übernehmen..." -ForegroundColor Yellow
 Start-Sleep -Seconds 1
