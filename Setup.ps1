@@ -77,7 +77,6 @@ $AppsToInstall =@(
 	"Insecure.Nmap",
 	"OpenJS.NodeJS",
 	"OBSProject.OBSStudio",
-	"Oracle.VirtualBox",
 	"dotPDN.PaintDotNet",
 	"geeksoftwareGmbH.PDF24Creator",
 	"Microsoft.PowerToys",
@@ -102,13 +101,21 @@ $AppsToInstall =@(
 	"Microsoft.Teams",
 	"File-New-Project.EarTrumpet",
 	"Microsoft.Sysinternals.Suite",
+	"Microsoft.DotNet.SDK.11",
 	"Maxon.CinebenchR23",
 	"Microsoft.PowerShell",
 	"9PF9RTKMMQ69", # Snapchat
     "9NKSQGP7F2NH", # WhatsApp
     "9NBLGGH5KPQF", # FamilyWall
-	# Weitere Programme hier ergänzen...
+	#Weitere Programme hier ergänzen...
 	"VideoLAN.VLC"
+)
+
+#Liste der zu installierenden Optionalen Windows Features
+$Features = @(
+    "Microsoft-Hyper-V-All",          # Komplettes Hyper-V inkl. Hyper-V-Manager
+	#Weitere Optionale Features hier ergänzen...
+    "Containers-DisposableClientVM"   # Windows Sandbox
 )
 
 #WSL Distro
@@ -529,9 +536,26 @@ Set-NetFirewallRule -DisplayGroup "Datei- und Druckerfreigabe" -Profile Private 
 	Start-Sleep -Seconds 1
 
 #WSL installieren
-wsl --install -d $WSLDistro
+wsl --install -d $WSLDistro --no-launch
 
 	Write-Host " -> WSL installiert. Distribution: $WSLDistro" -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Optionale Windows Features aktivieren
+Write-Host "Aktiviere Hyper-V und Windows Sandbox..." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+foreach ($Feature in $Features) {
+    $State = (Get-WindowsOptionalFeature -Online -FeatureName $Feature).State
+    if ($State -ne "Enabled") {
+        Write-Host "  -> Aktiviere $Feature..." -ForegroundColor Green
+        Enable-WindowsOptionalFeature -Online -FeatureName $Feature -All -NoRestart | Out-Null
+    } else {
+        Write-Host "  -> $Feature ist bereits aktiv." -ForegroundColor Yellow
+    }
+}
+
+	Write-Host " -> Optionale Windows Features Aktiviert" -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 #Transparenzeffekte deaktivieren
@@ -565,10 +589,64 @@ Rename-Computer -NewName $PCName -Force -PassThru -ErrorAction Stop
 	Start-Sleep -Seconds 1
 
 #Sticky Keys deaktivieren
-$path = "HKCU:\Control Panel\Accessibility\StickyKeys"
-Set-RegistryValue -Path $path -Name "Flags" -Value "506"
+Set-RegistryValue -Path "HKCU:\Control Panel\Accessibility\StickyKeys" -Name "Flags" -Value "506"
 
 	Write-Host " -> Sticky Keys deaktiviert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Zwischenablageverlauf aktivieren
+Set-RegistryValue -Path "HKCU:\Software\Microsoft\Clipboard" -Name "EnableClipboardHistory" -Value "1" -Type DWord
+
+	Write-Host " -> Zwischenablageverlauf aktiviert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Lange Dateipfade erlauben
+Set-RegistryValue -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value "1" -Type DWord
+
+	Write-Host " -> Lange Dateipfade erlaubt." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Entwicklermodus aktivieren
+#Set-RegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Name "AllowDevelopmentWithoutDevLicense" -Value "1" -Type DWord
+	
+#	Write-Host " -> Entwicklermodus aktiviert." -ForegroundColor Green
+#	Start-Sleep -Seconds 1
+
+#ExecutionPolicy ändern
+Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+	Write-Host " -> ExicutionPolicy angepasst." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Energiespar einstellungen
+#Energiesparplan ändern 
+powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+
+	Write-Host " -> Energiesparplan auf Höchstleistung geändert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Bildschirm aus nach 15min
+powercfg /change monitor-timeout-ac 15
+
+	Write-Host " -> Bildschirm geht nach 15 Minuten inaktivität aus." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Standby nach 30min
+powercfg /change standby-timeout-ac 30
+
+	Write-Host " -> Standby nach 30 Minuten." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Ruhezustand abschalten
+powercfg /h off
+
+	Write-Host " -> Ruhezustand abgeschalten." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Festplatten Timeout von 30min
+powercfg /change disk-timeout-ac 30
+
+	Write-Host " -> Festplatten Timeout (Nur HDDs keine SSDs) nach 30 Minuten inaktivität aktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 #Tasklisten Icons verändern
