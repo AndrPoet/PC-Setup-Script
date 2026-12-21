@@ -131,8 +131,17 @@ $FoldersToCreate =@(
 	"$env:USERPROFILE\Zum Sortieren"
 )
 
+#HCKU Backup einstellungen
+$SkriptOrdner  = "C:\Registry-Backups"                             
+$SkriptName    = "HKCU_Backup.ps1"                         
+$BackupZiel    = "C:\Registry-Backups"    
+$AufgabenName  = "Woechentliches_HKCU_Backup"              
+$Wochentag     = "Sunday"                                  
+$Uhrzeit       = "12:00"                                   
+$Aufbewahrung  = 30  
+
 #============================================================================================================================================================================================================
-# 2. ORDNERSTRUKTUR ERSTELLEN
+# 3. ORDNERSTRUKTUR ERSTELLEN
 #============================================================================================================================================================================================================
 
 Start-Sleep -Seconds 1
@@ -734,6 +743,7 @@ Pin-AppSmart -AppName "Spotify"            -FallbackPaths @("$env:APPDATA\Spotif
 
 # 4. AUFRÄUMEN (Temporäre Datei löschen)
 Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
+Clear-RecycleBin -Force
 Write-Host "Fertig! Temporäre Dateien wurden bereinigt." -ForegroundColor Cyan
 
 Write-Host "`n[4/5] Starte Windows-Explorer neu, um Änderungen zu übernehmen..." -ForegroundColor Yellow
@@ -756,15 +766,8 @@ Start-Sleep -Seconds 1
 # 6.WÖCHENTLICHES HKCU REGISTRY BACKUP
 #=======================================================
 
-# 1. KONFIGURATION 
-$SkriptOrdner  = "C:\Registry-Backups"                             
-$SkriptName    = "HKCU_Backup.ps1"                         
-$BackupZiel    = "C:\Registry-Backups"    
-$AufgabenName  = "Woechentliches_HKCU_Backup"              
-$Wochentag     = "Sunday"                                  
-$Uhrzeit       = "12:00"                                   
-$Aufbewahrung  = 30   
-
+# 1. KONFIGURATION in Teil 2 (Konfiguration)
+ 
 # 2. ORDNER ERSTELLEN
 New-Item -Path $SkriptOrdner -ItemType Directory -Force | Out-Null
 $VollstaendigerSkriptPfad = Join-Path -Path $SkriptOrdner -ChildPath $SkriptName
