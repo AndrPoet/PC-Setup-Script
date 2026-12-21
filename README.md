@@ -34,7 +34,7 @@ Starte das Skript im selben Terminal-Fenster:
 ## Hinweise
 
 * **Logging:** Das Skript legt eine Log-Datei (`.txt`) auf dem Desktop ab.
-* **Automatische Backups & Updates:** Unter `C:\Registry-Backups` wird ein Skript angelegt, das wöchentlich den `HKEY_CURRENT_USER`-Teil der Registry sichert und über `winget` installierte Software aktualisiert. Details dazu kannst du im Skript über die Variablen in den Zeilen **764 bis 770** anpassen.
+* **Automatische Backups & Updates:** Unter `C:\Registry-Backups` wird ein Skript angelegt, das wöchentlich den `HKEY_CURRENT_USER`-Teil der Registry sichert und über `winget` installierte Software aktualisiert. Details dazu kannst du im Skript über die Variablen in den Zeilen **135 bis 141** anpassen.
 * **Support:** Ich kann nicht versprechen, ob und wie regelmäßig ich dieses Projekt pflege. Bei Problemen oder eigenen Änderungswünschen fummelt euch bitte selbst durch.
 
 Viel Spaß!
