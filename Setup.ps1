@@ -23,6 +23,13 @@ if (-not([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentit
 
 Start-Sleep -Seconds 1
 
+#Logging starten
+$LogPath ="$env:USERPROFILE\Desktop\Setup-Log_$(Get-Date -Format 'dd-MM-yyyy_HH-mm').txt"
+Start-Transcript -Path $LogPath -Append
+Write-Host "=== Einrichtung gestartet am $(Get-Date) ===" -ForegroundColor Cyan
+
+Start-Sleep -Seconds 1
+
 #Wiederherstellungspunkt erstellen
 # Computerschutz auf C: sicherheitshalber aktivieren
 Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
@@ -33,13 +40,6 @@ try {
 } catch {
     Write-Warning "Wiederherstellungspunkt konnte nicht erstellt werden (evtl. wurde heute schon einer angelegt)." -ForegroundColor Red
 }
-
-Start-Sleep -Seconds 1
-
-#Logging starten
-$LogPath ="$env:USERPROFILE\Desktop\Setup-Log_$(Get-Date -Format 'dd-MM-yyyy_HH-mm').txt"
-Start-Transcript -Path $LogPath -Append
-Write-Host "=== Einrichtung gestartet am $(Get-Date) ===" -ForegroundColor Cyan
 
 Start-Sleep -Seconds 1
 
@@ -87,6 +87,7 @@ $AppsToInstall =@(
 	"RaspberryPiFoundation.RaspberryPiImager",
 	"RealVNC.VNCViewer",
 	"ShareX.ShareX",
+	"Rclone.Rclone",
 	"Spotify.Spotify",
 	"Valve.Steam",
 	"SublimeHQ.SublimeText.4",
@@ -189,9 +190,7 @@ if ($Ordner) {
     $Ordner.Self.InvokeVerb("pintohome")
 }
 
-
     Write-Host "Schnellzugriff im Explorer sortiert." -ForegroundColor Green
-
 
 #============================================================================================================================================================================================================
 # 4. SOFTWARE INSTALLATION (via Winget)
@@ -241,8 +240,33 @@ function WinGet-Überprüfen {
 # Funktion aufrufen:
 WinGet-Überprüfen
 
-
 Start-Sleep -Seconds 1
+
+Write-Host "`n[2/5] Installiere Software mit winget..." -ForegroundColor Yellow
+
+function Install-WinGetUserFallback {
+    param (
+        [string]$PackageId,
+        [string]$Arguments
+    )
+
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $taskName = "WinGetUserInstall_$($PackageId -replace '[^a-zA-Z0-9]', '_')"
+    $action = New-ScheduledTaskAction -Execute "winget.exe" -Argument $Arguments
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+
+    Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
+    Start-ScheduledTask -TaskName $taskName
+
+    while ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running') {
+        Start-Sleep -Seconds 2
+    }
+
+    $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+
+    return $taskInfo.LastTaskResult
+}
 
 Write-Host "`n[2/5] Installiere Software mit winget..." -ForegroundColor Yellow
 
@@ -250,7 +274,23 @@ Write-Host "`n[2/5] Installiere Software mit winget..." -ForegroundColor Yellow
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     foreach ($App in $AppsToInstall) {
         Write-Host "  -> Installiere $App..." -ForegroundColor Cyan
-        winget install --id $App --exact --silent --accept-package-agreements --accept-source-agreements
+        $wingetArgs = "install --id $App --exact --silent --accept-package-agreements --accept-source-agreements --locale de-DE"
+        
+        winget install --id $App --exact --silent --accept-package-agreements --accept-source-agreements --locale de-DE
+
+        # -1978335191 = elevationProhibited (darf nicht als Admin laufen)
+        if ($LASTEXITCODE -eq -1978335191) {
+            Write-Host "     Admin-Rechte blockiert – wechsle in Benutzerkontext..." -ForegroundColor DarkYellow
+            $userExit = Install-WinGetUserFallback -PackageId $App -Arguments $wingetArgs
+            if ($userExit -ne 0 -and $userExit -ne -1978335189) {
+                Write-Warning "     Fehler bei Benutzer-Installation von $App (Code: $userExit)"
+            }
+        }
+        elseif ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {
+            Write-Warning "     Fehler bei Installation von $App (Code: $LASTEXITCODE)"
+        }
+
+        Start-Sleep -Seconds 1
     }
 } else {
     Write-Warning "winget wurde nicht gefunden! Bitte App-Installer über den Microsoft Store aktualisieren."
@@ -478,6 +518,14 @@ foreach ($Adapter in $ActiveAdapters) {
 Clear-DnsClientCache
 
 	Write-Host " -> DNS-Server auf Cloudflare geändert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Firewall Regeln ändern
+Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
+Set-NetFirewallRule -DisplayGroup "Netzwerkerkennung" -Profile Private -Enabled True
+Set-NetFirewallRule -DisplayGroup "Datei- und Druckerfreigabe" -Profile Private -Enabled True
+
+	Write-Host "-> Firewall Regeln angepasst." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 #WSL installieren
