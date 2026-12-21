@@ -146,7 +146,7 @@ Start-Sleep -Seconds 1
 
 Start-Sleep -Seconds 1
 
-function Ensure-WinGet {
+function WinGet {
     [CmdletBinding()]
     param ()
 
@@ -186,7 +186,7 @@ function Ensure-WinGet {
 }
 
 # Funktion aufrufen:
-Ensure-WinGet
+WinGet
 
 
 Start-Sleep -Seconds 1
@@ -438,6 +438,12 @@ Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\
 Set-RegistryValue -Path "HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl" -Name "DisplayParameters" -Value 1 -Type DWord
 
 	Write-Host " -> Ausführliche Bluescreen meldungen aktiviert." -ForegroundColor Green
+	Start-Sleep -Seconds 1
+
+#Schnellstart deaktivieren
+Set-RegistryValue -Path "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Power" -Name "HiberbootEnabled" -Value 0 -Type DWord
+
+	Write-Host " -> Schnellstart deaktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 #Sticky Keys deaktivieren
