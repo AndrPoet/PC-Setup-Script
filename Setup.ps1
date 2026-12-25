@@ -232,7 +232,7 @@ function WinGet-Überprüfen {
         Write-Warning "WinGet wurde nicht gefunden. Starte Installation..."
         try {
             # Lädt das aktuelle Paket über den offiziellen Microsoft-Link und installiert es
-            Add-AppxPackage -Path "https://aka.ms" -ErrorAction Stop
+            Add-AppxPackage -Path "aka.ms/getwinget" -ErrorAction Stop
             
             # Kurze Pause, damit die Registrierung abgeschlossen wird
             Start-Sleep -Seconds 2
@@ -577,13 +577,13 @@ Set-RegistryValue -Path "HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl" -N
 	Start-Sleep -Seconds 1
 
 #Schnellstart deaktivieren
-Set-RegistryValue -Path "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Power" -Name "HiberbootEnabled" -Value 0 -Type DWord
+Set-RegistryValue -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power" -Name "HiberbootEnabled" -Value 0 -Type DWord
 
 	Write-Host " -> Schnellstart deaktiviert." -ForegroundColor Green
 	Start-Sleep -Seconds 1
 
 #Unternehmensname aus Winver entfernen
-Set-RegistryValue -Path "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "RegisteredOrganization" -Value "0" -Type String
+Set-RegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -Name "RegisteredOrganization" -Value "0" -Type String
 
 	Write-Host " -> Winver aufgeräumt." -ForegroundColor Green
 	Start-Sleep -Seconds 1
@@ -673,83 +673,87 @@ try {
         exit
     }
     Write-Host "Download erfolgreich und verifiziert." -ForegroundColor Green
+
+	#
+	# 2. ALLE AKTUELLEN TASKLEISTEN-ICONS ENTFERNEN
+	Write-Host "Entferne bestehende Taskleisten-Icons..." -ForegroundColor Yellow
+
+	$PinnedFolder = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+	Get-ChildItem -Path $PinnedFolder -Filter "*.lnk" | Remove-Item -Force -ErrorAction SilentlyContinue
+	Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband" -Recurse -Force -ErrorAction SilentlyContinue
+
+	# Explorer neu starten
+	Stop-Process -Name explorer -Force
+	Start-Sleep -Seconds 3
+
+	# Hilfsfunktion für winget-, Standard- und Store-Apps
+	function Pin-AppSmart {
+ 	   param ([string]$AppName, [string[]]$FallbackPaths)
+
+	    # 1. Suche in den Startmenü-Verknüpfungen
+	    $StartMenuPaths = @(
+	        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
+	        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+	    )
+	    $Shortcut = Get-ChildItem -Path $StartMenuPaths -Recurse -Filter "*$AppName*.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
+
+	    if ($Shortcut) {
+	        Write-Host "Pinne (via Startmenü): $($Shortcut.BaseName)" -ForegroundColor Green
+	        Start-Process -FilePath $SyspinPath -ArgumentList "`"$($Shortcut.FullName)`" 5386" -Wait
+	        return
+	    }
+
+	    # 2. Direkte .exe-Pfade prüfen
+	    foreach ($Path in $FallbackPaths) {
+	        if (Test-Path $Path) {
+	            Write-Host "Pinne (via Pfad): $AppName" -ForegroundColor Green
+ 	           Start-Process -FilePath $SyspinPath -ArgumentList "`"$Path`" 5386" -Wait
+	            return
+	        }
+	    }
+
+ 	   # 3. Store/MSIX-Apps prüfen (z. B. neues Teams oder Store-Spotify)
+ 	   $StoreApp = Get-StartApps | Where-Object { $_.Name -like "*$AppName*" } | Select-Object -First 1
+	    if ($StoreApp) {
+	        Write-Host "Pinne (via Store-App): $($StoreApp.Name)" -ForegroundColor Green
+	        Start-Process -FilePath $SyspinPath -ArgumentList "`"shell:AppsFolder\$($StoreApp.AppID)`" 5386" -Wait
+ 	       return
+	    }
+
+	    Write-Host "Nicht gefunden: $AppName" -ForegroundColor Red
+	}
+
+	# 3. GEWÜNSCHTE REIHENFOLGE ANPINNEN
+	Write-Host "Starte Anpinnen in Wunsch-Reihenfolge..." -ForegroundColor Cyan
+
+	Pin-AppSmart -AppName "Firefox"            -FallbackPaths @("$env:ProgramFiles\Mozilla Firefox\firefox.exe")
+	Pin-AppSmart -AppName "Explorer"           -FallbackPaths @("$env:WINDIR\explorer.exe")
+	Pin-AppSmart -AppName "Thunderbird"        -FallbackPaths @("$env:ProgramFiles\Mozilla Thunderbird\thunderbird.exe")
+	Pin-AppSmart -AppName "Discord"            -FallbackPaths @()
+	Pin-AppSmart -AppName "Steam"              -FallbackPaths @("${env:ProgramFiles(x86)}\Steam\steam.exe")
+	Pin-AppSmart -AppName "Teams"              -FallbackPaths @()
+	Pin-AppSmart -AppName "OneNote"            -FallbackPaths @("$env:ProgramFiles\Microsoft Office\root\Office16\ONENOTE.EXE", "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\ONENOTE.EXE")
+	Pin-AppSmart -AppName "Visual Studio Code" -FallbackPaths @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe", "$env:ProgramFiles\Microsoft VS Code\Code.exe")
+	Pin-AppSmart -AppName "Sublime Text"       -FallbackPaths @("$env:ProgramFiles\Sublime Text\sublime_text.exe")
+	Pin-AppSmart -AppName "Spotify"            -FallbackPaths @("$env:APPDATA\Spotify\Spotify.exe")
+
+	# 4. AUFRÄUMEN (Temporäre Datei löschen)
+	Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
+	Clear-RecycleBin -Force
+	Write-Host "Fertig! Temporäre Dateien wurden bereinigt." -ForegroundColor Cyan
+
+	Write-Host "`n[4/5] Starte Windows-Explorer neu, um Änderungen zu übernehmen..." -ForegroundColor Yellow
+	Start-Sleep -Seconds 1
+	Stop-Process -Name explorer -Force
+	Start-Process explorer
+	#
 }
+
 catch {
     Write-Host "Fehler beim Herunterladen von syspin.exe: $_" -ForegroundColor Red
-    exit
+	Write-Host "Skript geht mit dem nächsten Teil weiter" -ForegroundColor Red
+	Start-Sleep -Seconds 2   
 }
-
-# 2. ALLE AKTUELLEN TASKLEISTEN-ICONS ENTFERNEN
-Write-Host "Entferne bestehende Taskleisten-Icons..." -ForegroundColor Yellow
-
-$PinnedFolder = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
-Get-ChildItem -Path $PinnedFolder -Filter "*.lnk" | Remove-Item -Force -ErrorAction SilentlyContinue
-Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband" -Recurse -Force -ErrorAction SilentlyContinue
-
-# Explorer neu starten
-Stop-Process -Name explorer -Force
-Start-Sleep -Seconds 3
-
-# Hilfsfunktion für winget-, Standard- und Store-Apps
-function Pin-AppSmart {
-    param ([string]$AppName, [string[]]$FallbackPaths)
-
-    # 1. Suche in den Startmenü-Verknüpfungen
-    $StartMenuPaths = @(
-        "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
-        "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
-    )
-    $Shortcut = Get-ChildItem -Path $StartMenuPaths -Recurse -Filter "*$AppName*.lnk" -ErrorAction SilentlyContinue | Select-Object -First 1
-
-    if ($Shortcut) {
-        Write-Host "Pinne (via Startmenü): $($Shortcut.BaseName)" -ForegroundColor Green
-        Start-Process -FilePath $SyspinPath -ArgumentList "`"$($Shortcut.FullName)`" 5386" -Wait
-        return
-    }
-
-    # 2. Direkte .exe-Pfade prüfen
-    foreach ($Path in $FallbackPaths) {
-        if (Test-Path $Path) {
-            Write-Host "Pinne (via Pfad): $AppName" -ForegroundColor Green
-            Start-Process -FilePath $SyspinPath -ArgumentList "`"$Path`" 5386" -Wait
-            return
-        }
-    }
-
-    # 3. Store/MSIX-Apps prüfen (z. B. neues Teams oder Store-Spotify)
-    $StoreApp = Get-StartApps | Where-Object { $_.Name -like "*$AppName*" } | Select-Object -First 1
-    if ($StoreApp) {
-        Write-Host "Pinne (via Store-App): $($StoreApp.Name)" -ForegroundColor Green
-        Start-Process -FilePath $SyspinPath -ArgumentList "`"shell:AppsFolder\$($StoreApp.AppID)`" 5386" -Wait
-        return
-    }
-
-    Write-Host "Nicht gefunden: $AppName" -ForegroundColor Red
-}
-
-# 3. GEWÜNSCHTE REIHENFOLGE ANPINNEN
-Write-Host "Starte Anpinnen in Wunsch-Reihenfolge..." -ForegroundColor Cyan
-
-Pin-AppSmart -AppName "Firefox"            -FallbackPaths @("$env:ProgramFiles\Mozilla Firefox\firefox.exe")
-Pin-AppSmart -AppName "Explorer"           -FallbackPaths @("$env:WINDIR\explorer.exe")
-Pin-AppSmart -AppName "Thunderbird"        -FallbackPaths @("$env:ProgramFiles\Mozilla Thunderbird\thunderbird.exe")
-Pin-AppSmart -AppName "Discord"            -FallbackPaths @()
-Pin-AppSmart -AppName "Steam"              -FallbackPaths @("${env:ProgramFiles(x86)}\Steam\steam.exe")
-Pin-AppSmart -AppName "Teams"              -FallbackPaths @()
-Pin-AppSmart -AppName "OneNote"            -FallbackPaths @("$env:ProgramFiles\Microsoft Office\root\Office16\ONENOTE.EXE", "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\ONENOTE.EXE")
-Pin-AppSmart -AppName "Visual Studio Code" -FallbackPaths @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe", "$env:ProgramFiles\Microsoft VS Code\Code.exe")
-Pin-AppSmart -AppName "Sublime Text"       -FallbackPaths @("$env:ProgramFiles\Sublime Text\sublime_text.exe")
-Pin-AppSmart -AppName "Spotify"            -FallbackPaths @("$env:APPDATA\Spotify\Spotify.exe")
-
-# 4. AUFRÄUMEN (Temporäre Datei löschen)
-Remove-Item -Path $SyspinPath -Force -ErrorAction SilentlyContinue
-Clear-RecycleBin -Force
-Write-Host "Fertig! Temporäre Dateien wurden bereinigt." -ForegroundColor Cyan
-
-Write-Host "`n[4/5] Starte Windows-Explorer neu, um Änderungen zu übernehmen..." -ForegroundColor Yellow
-Start-Sleep -Seconds 1
-Stop-Process -Name explorer -Force
-Start-Process explorer
 
 #Registry Backup erstellen
 $ZielOrdner = "C:\Registry-Backups"
@@ -790,7 +794,7 @@ Get-ChildItem -Path $ZielOrdner -Filter "HKCU_Backup_*.reg" |
 
 # WinGet Auto-Update inklusive Protokoll im Backup-Ordner
 $LogDatei = "$ZielOrdner\WinGet_Update_$Datum.log"
-winget upgrade --all --silent --accept-package-agreements --accept-source-agreements | Out-File -FilePath $LogDatei -Encoding UTF8
+#winget upgrade --all --silent --accept-package-agreements --accept-source-agreements | Out-File -FilePath $LogDatei -Encoding UTF8
 
 # Alte WinGet-Logs ebenfalls aufräumen
 Get-ChildItem -Path $ZielOrdner -Filter "WinGet_Update_*.log" |
