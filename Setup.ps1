@@ -259,6 +259,9 @@ Start-Sleep -Seconds 1
 
 Write-Host "`n[2/5] Installiere Software mit winget..." -ForegroundColor Yellow
 
+#Das funktioniert alles nicht, weiß noch nicht warum
+#Ich weiß noch nicht ob ich es je fixen werde. Mal sehen 
+
 function Install-WinGetUserFallback {
     param (
         [string]$PackageId,
